@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>프랜차이즈 매출 관리 대시보드</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f0f2f5;--card:#fff;--primary:#2563eb;--primary-light:#dbeafe;
+  --success:#10b981;--warning:#f59e0b;--danger:#ef4444;
+  --text:#1e293b;--text-secondary:#64748b;--border:#e2e8f0;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-lg:0 4px 12px rgba(0,0,0,.1);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.dashboard{max-width:1440px;margin:0 auto;padding:20px}
+/* Header */
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px}
+.header h1{font-size:1.6rem;font-weight:700;color:var(--text)}
+.header h1 span{color:var(--primary)}
+.header-meta{font-size:.85rem;color:var(--text-secondary)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.filter-select{padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:.85rem;background:var(--card);cursor:pointer;outline:none}
+.filter-select:focus{border-color:var(--primary)}
+/* KPI Cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.kpi-card{background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--shadow);transition:box-shadow .2s}
+.kpi-card:hover{box-shadow:var(--shadow-lg)}
+.kpi-label{font-size:.8rem;color:var(--text-secondary);font-weight:500;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.kpi-value{font-size:1.8rem;font-weight:700;color:var(--text);line-height:1.2}
+.kpi-change{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;font-weight:600;margin-top:6px;padding:2px 8px;border-radius:20px}
+.kpi-change.positive{color:var(--success);background:#d1fae5}
+.kpi-change.negative{color:var(--danger);background:#fee2e2}
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.chart-card{background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--shadow)}
+.chart-card.full-width{grid-column:1/-1}
+.chart-card h3{font-size:.95rem;font-weight:600;margin-bottom:16px;color:var(--text)}
+.chart-card h3 .badge{font-size:.7rem;background:var(--primary-light);color:var(--primary);padding:2px 8px;border-radius:20px;margin-left:8px;font-weight:500}
+.chart-container{position:relative;height:280px}
+/* Insights */
+.insights-section{margin-bottom:24px}
+.insights-section h3{font-size:1rem;font-weight:600;margin-bottom:12px}
+.insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.insight-card{background:var(--card);border-radius:10px;padding:16px;box-shadow:var(--shadow);border-left:4px solid}
+.insight-card.positive{border-color:var(--success)}
+.insight-card.negative{border-color:var(--danger)}
+.insight-card.warning{border-color:var(--warning)}
+.insight-card.info{border-color:var(--primary)}
+.insight-title{font-weight:600;font-size:.9rem;margin-bottom:4px}
+.insight-desc{font-size:.8rem;color:var(--text-secondary);line-height:1.5}
+.insight-badge{font-size:.65rem;padding:2px 6px;border-radius:10px;font-weight:600;text-transform:uppercase}
+/* Table */
+.table-card{background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--shadow);margin-bottom:24px;overflow-x:auto}
+.table-card h3{font-size:1rem;font-weight:600;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+thead th{background:#f8fafc;padding:10px 12px;text-align:left;font-weight:600;color:var(--text-secondary);border-bottom:2px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none}
+thead th:hover{background:#eef2ff;color:var(--primary)}
+thead th.sorted-asc::after{content:' ▲';font-size:.65rem}
+thead th.sorted-desc::after{content:' ▼';font-size:.65rem}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--border)}
+tbody tr:hover{background:#f8fafc}
+.rank-badge{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:50%;font-size:.75rem;font-weight:700;color:#fff}
+.rank-1{background:linear-gradient(135deg,#fbbf24,#f59e0b)}
+.rank-2{background:linear-gradient(135deg,#94a3b8,#64748b)}
+.rank-3{background:linear-gradient(135deg,#d97706,#b45309)}
+.rank-other{background:#cbd5e1;color:var(--text-secondary)}
+.brand-tag{padding:2px 8px;border-radius:4px;font-size:.75rem;font-weight:600}
+.brand-시나본{background:#fef3c7;color:#92400e}
+.brand-라떼킹{background:#dbeafe;color:#1e40af}
+.text-right{text-align:right}
+/* Footer */
+.footer{text-align:center;padding:20px;color:var(--text-secondary);font-size:.75rem}
+/* Responsive */
+@media(max-width:768px){
+  .charts-grid{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+  .header{flex-direction:column;align-items:flex-start}
+}
+@media print{
+  body{background:#fff}
+  .filter-select{display:none}
+  .chart-container{height:200px!important}
+}
+</style>
+</head>
+<body>
+<div class="dashboard">
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <h1><span>Blue Analytics</span> 프랜차이즈 매출 대시보드</h1>
+      <div class="header-meta" id="lastUpdated"></div>
+    </div>
+    <div class="filters">
+      <select class="filter-select" id="filterBrand" onchange="applyFilters()">
+        <option value="all">전체 브랜드</option>
+        <option value="시나본">시나본</option>
+        <option value="라떼킹">라떼킹</option>
+      </select>
+      <select class="filter-select" id="filterPeriod" onchange="applyFilters()">
+        <option value="30">최근 30일</option>
+        <option value="7">최근 7일</option>
+        <option value="90">최근 90일</option>
+      </select>
+      <select class="filter-select" id="filterChannel" onchange="applyFilters()">
+        <option value="all">전체 채널</option>
+        <option value="pos">POS</option>
+        <option value="delivery">배달</option>
+        <option value="edi">EDI/백화점</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- Insights -->
+  <div class="insights-section" id="insightsSection"></div>
+
+  <!-- Charts Row 1 -->
+  <div class="charts-grid">
+    <div class="chart-card full-width">
+      <h3>일별 매출 트렌드 <span class="badge" id="trendBadge">30일</span></h3>
+      <div class="chart-container"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Charts Row 2 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>브랜드별 매출 비중</h3>
+      <div class="chart-container"><canvas id="brandChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>플랫폼(채널)별 매출</h3>
+      <div class="chart-container"><canvas id="platformChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Charts Row 3 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>요일별 평균 매출 패턴</h3>
+      <div class="chart-container"><canvas id="weekdayChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>월별 매출 추이</h3>
+      <div class="chart-container"><canvas id="monthlyChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Store Ranking Table -->
+  <div class="table-card">
+    <h3>매장별 매출 랭킹</h3>
+    <table id="storeTable">
+      <thead>
+        <tr>
+          <th data-sort="rank">순위</th>
+          <th data-sort="brand">브랜드</th>
+          <th data-sort="store_name">매장명</th>
+          <th data-sort="total_revenue" class="text-right">총 매출</th>
+          <th data-sort="total_orders" class="text-right">주문 수</th>
+          <th data-sort="avg_order_value" class="text-right">객단가</th>
+          <th data-sort="avg_daily_sales" class="text-right">일평균 매출</th>
+        </tr>
+      </thead>
+      <tbody id="storeTableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    Blue Analytics 프랜차이즈 매출 관리 시스템 &copy; 2026 | 데이터 자동 수집 · 분석 · 시각화
+  </div>
+</div>
+
+<script>
+// ═══ EMBEDDED DATA ═══
+const DASHBOARD_DATA = {
+  "overview":{"period":"최근 30일","active_stores":13,"total_revenue":1564216925,"total_orders":104420,"avg_daily_sales":1293811,"net_revenue":1485118526,"total_refunds":23568108,"revenue_growth":4.1,"orders_growth":3.2},
+  "brand_analysis":[{"brand":"라떼킹","store_count":8,"total_revenue":1023558647,"total_orders":68622,"avg_daily_sales":1375750,"avg_order_value":14915},{"brand":"시나본","store_count":5,"total_revenue":540658278,"total_orders":35798,"avg_daily_sales":1162705,"avg_order_value":15103}],
+  "store_ranking":[
+    {"brand":"라떼킹","store_name":"안암점","total_revenue":152292614,"total_orders":9979,"avg_daily_sales":1637554,"avg_order_value":15261,"active_days":31},
+    {"brand":"라떼킹","store_name":"대화역점","total_revenue":152154963,"total_orders":10445,"avg_daily_sales":1636074,"avg_order_value":14567,"active_days":31},
+    {"brand":"라떼킹","store_name":"평택모곡점","total_revenue":143256074,"total_orders":10223,"avg_daily_sales":1540387,"avg_order_value":14013,"active_days":31},
+    {"brand":"라떼킹","store_name":"학동점","total_revenue":134627031,"total_orders":9033,"avg_daily_sales":1447602,"avg_order_value":14903,"active_days":31},
+    {"brand":"라떼킹","store_name":"성수점","total_revenue":131159551,"total_orders":8546,"avg_daily_sales":1410317,"avg_order_value":15347,"active_days":31},
+    {"brand":"시나본","store_name":"밀락더마켓","total_revenue":130963982,"total_orders":9127,"avg_daily_sales":1408752,"avg_order_value":14348,"active_days":31},
+    {"brand":"시나본","store_name":"속초동명점","total_revenue":121653724,"total_orders":7813,"avg_daily_sales":1308104,"avg_order_value":15572,"active_days":31},
+    {"brand":"라떼킹","store_name":"옥길점","total_revenue":118523102,"total_orders":7698,"avg_daily_sales":1274442,"avg_order_value":15397,"active_days":31},
+    {"brand":"시나본","store_name":"서면데시앙점","total_revenue":110850011,"total_orders":7352,"avg_daily_sales":1192473,"avg_order_value":15078,"active_days":31},
+    {"brand":"라떼킹","store_name":"천안백석이마트점","total_revenue":104732618,"total_orders":6904,"avg_daily_sales":1126157,"avg_order_value":15171,"active_days":31},
+    {"brand":"시나본","store_name":"홈플러스아시아드점","total_revenue":98467210,"total_orders":5998,"avg_daily_sales":1059324,"avg_order_value":16416,"active_days":31},
+    {"brand":"라떼킹","store_name":"명동점","total_revenue":86812694,"total_orders":5794,"avg_daily_sales":933469,"avg_order_value":14984,"active_days":31},
+    {"brand":"시나본","store_name":"양천구청점","total_revenue":78723351,"total_orders":5508,"avg_daily_sales":846487,"avg_order_value":14293,"active_days":31}
+  ],
+  "daily_trend":[
+    {"sale_date":"2026-01-30","daily_revenue":47821432,"daily_orders":3201,"active_stores":13},
+    {"sale_date":"2026-01-31","daily_revenue":55213291,"daily_orders":3684,"active_stores":13},
+    {"sale_date":"2026-02-01","daily_revenue":58124590,"daily_orders":3921,"active_stores":13},
+    {"sale_date":"2026-02-02","daily_revenue":42135621,"daily_orders":2812,"active_stores":13},
+    {"sale_date":"2026-02-03","daily_revenue":44531892,"daily_orders":2956,"active_stores":13},
+    {"sale_date":"2026-02-04","daily_revenue":46892341,"daily_orders":3142,"active_stores":13},
+    {"sale_date":"2026-02-05","daily_revenue":43789512,"daily_orders":2912,"active_stores":13},
+    {"sale_date":"2026-02-06","daily_revenue":48129534,"daily_orders":3256,"active_stores":13},
+    {"sale_date":"2026-02-07","daily_revenue":56782341,"daily_orders":3812,"active_stores":13},
+    {"sale_date":"2026-02-08","daily_revenue":59234521,"daily_orders":3982,"active_stores":13},
+    {"sale_date":"2026-02-09","daily_revenue":43521634,"daily_orders":2891,"active_stores":13},
+    {"sale_date":"2026-02-10","daily_revenue":45632781,"daily_orders":3012,"active_stores":13},
+    {"sale_date":"2026-02-11","daily_revenue":47893421,"daily_orders":3189,"active_stores":13},
+    {"sale_date":"2026-02-12","daily_revenue":44312567,"daily_orders":2956,"active_stores":13},
+    {"sale_date":"2026-02-13","daily_revenue":49234567,"daily_orders":3312,"active_stores":13},
+    {"sale_date":"2026-02-14","daily_revenue":62341892,"daily_orders":4123,"active_stores":13},
+    {"sale_date":"2026-02-15","daily_revenue":58923451,"daily_orders":3945,"active_stores":13},
+    {"sale_date":"2026-02-16","daily_revenue":44521389,"daily_orders":2934,"active_stores":13},
+    {"sale_date":"2026-02-17","daily_revenue":46782341,"daily_orders":3123,"active_stores":13},
+    {"sale_date":"2026-02-18","daily_revenue":48923145,"daily_orders":3267,"active_stores":13},
+    {"sale_date":"2026-02-19","daily_revenue":45634721,"daily_orders":3045,"active_stores":13},
+    {"sale_date":"2026-02-20","daily_revenue":50123456,"daily_orders":3378,"active_stores":13},
+    {"sale_date":"2026-02-21","daily_revenue":57892341,"daily_orders":3892,"active_stores":13},
+    {"sale_date":"2026-02-22","daily_revenue":60123478,"daily_orders":4012,"active_stores":13},
+    {"sale_date":"2026-02-23","daily_revenue":44892156,"daily_orders":2989,"active_stores":13},
+    {"sale_date":"2026-02-24","daily_revenue":45347622,"daily_orders":3243,"active_stores":13},
+    {"sale_date":"2026-02-25","daily_revenue":48392322,"daily_orders":2871,"active_stores":13},
+    {"sale_date":"2026-02-26","daily_revenue":50057702,"daily_orders":2963,"active_stores":13},
+    {"sale_date":"2026-02-27","daily_revenue":50870036,"daily_orders":3418,"active_stores":13},
+    {"sale_date":"2026-02-28","daily_revenue":57594298,"daily_orders":3992,"active_stores":13}
+  ],
+  "weekday_pattern":[
+    {"weekday":"일요일","day_num":0,"avg_sales":1546342,"avg_orders":104},
+    {"weekday":"월요일","day_num":1,"avg_sales":1182896,"avg_orders":79},
+    {"weekday":"화요일","day_num":2,"avg_sales":1193196,"avg_orders":79},
+    {"weekday":"수요일","day_num":3,"avg_sales":1214485,"avg_orders":80},
+    {"weekday":"목요일","day_num":4,"avg_sales":1174226,"avg_orders":76},
+    {"weekday":"금요일","day_num":5,"avg_sales":1216701,"avg_orders":82},
+    {"weekday":"토요일","day_num":6,"avg_sales":1510699,"avg_orders":103}
+  ],
+  "platform_analysis":[
+    {"platform_name":"네이버페이","platform_type":"pos","total_revenue":300605297,"total_orders":20081,"store_count":7,"avg_daily_sales":1385277},
+    {"platform_name":"토스플레이스","platform_type":"pos","total_revenue":295838126,"total_orders":20034,"store_count":6,"avg_daily_sales":1590527},
+    {"platform_name":"배달의민족","platform_type":"delivery","total_revenue":258781541,"total_orders":16843,"store_count":7,"avg_daily_sales":1192541},
+    {"platform_name":"요기요","platform_type":"delivery","total_revenue":251769156,"total_orders":16907,"store_count":6,"avg_daily_sales":1353597},
+    {"platform_name":"스마트로","platform_type":"pos","total_revenue":212894857,"total_orders":13883,"store_count":5,"avg_daily_sales":1373515},
+    {"platform_name":"현대EDI","platform_type":"edi","total_revenue":120830402,"total_orders":8348,"store_count":3,"avg_daily_sales":1299251},
+    {"platform_name":"롯데백화점","platform_type":"edi","total_revenue":83590110,"total_orders":5644,"store_count":3,"avg_daily_sales":898818},
+    {"platform_name":"쿠팡이츠","platform_type":"delivery","total_revenue":39907436,"total_orders":2680,"store_count":2,"avg_daily_sales":643668}
+  ],
+  "monthly_trend":[
+    {"month":"2025-12","monthly_revenue":1550022771,"monthly_orders":103893,"active_stores":13,"avg_daily_sales":1282070},
+    {"month":"2026-01","monthly_revenue":1559249224,"monthly_orders":105265,"active_stores":13,"avg_daily_sales":1289701},
+    {"month":"2026-02","monthly_revenue":1412964403,"monthly_orders":94365,"active_stores":13,"avg_daily_sales":1293923}
+  ],
+  "insights":[
+    {"type":"positive","category":"매출성장","title":"전기 대비 매출 4.1% 성장","description":"지난 30일간 총 매출이 전 기간 대비 안정적으로 성장했습니다. 성장 모멘텀을 유지하세요.","priority":"high"},
+    {"type":"info","category":"영업패턴","title":"최고 매출 요일: 일요일","description":"일요일 평균 매출이 가장 높고, 목요일이 가장 낮습니다. 요일별 프로모션 전략을 차별화하세요.","priority":"medium"},
+    {"type":"info","category":"채널분석","title":"배달 채널 매출 비중: 35.2%","description":"전체 매출 중 배달 플랫폼 비중이 35.2%입니다. 배달 의존도 관리가 필요합니다.","priority":"medium"},
+    {"type":"warning","category":"매장편차","title":"상·하위 매장 매출 격차 1.9배","description":"1위 안암점과 하위 양천구청점 간 매출 격차가 있습니다. 하위 매장 지원을 검토하세요.","priority":"high"}
+  ]
+};
+
+// ═══ UTILITIES ═══
+function fmt(n){if(!n&&n!==0)return'0';if(n>=100000000)return(n/100000000).toFixed(1)+'억';if(n>=10000)return(n/10000).toFixed(0)+'만';return n.toLocaleString('ko-KR')}
+function fmtFull(n){return(n||0).toLocaleString('ko-KR')}
+function fmtDate(s){const d=new Date(s);return`${d.getMonth()+1}/${d.getDate()}`}
+
+// ═══ CHART INSTANCES ═══
+let trendChart,brandChart,platformChart,weekdayChart,monthlyChart;
+const COLORS={primary:'#2563eb',success:'#10b981',warning:'#f59e0b',danger:'#ef4444',
+  brand:['#3b82f6','#f97316'],
+  platform:['#2563eb','#8b5cf6','#ef4444','#f59e0b','#10b981','#06b6d4','#ec4899','#6366f1'],
+  weekday:['#ef4444','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#ef4444']};
+
+// ═══ RENDER FUNCTIONS ═══
+function renderKPIs(data){
+  const o=data.overview;
+  const grid=document.getElementById('kpiGrid');
+  const kpis=[
+    {label:'총 매출',value:fmt(o.total_revenue)+'원',change:o.revenue_growth,suffix:'%'},
+    {label:'총 주문 수',value:fmtFull(o.total_orders)+'건',change:o.orders_growth,suffix:'%'},
+    {label:'운영 매장',value:o.active_stores+'개',change:null},
+    {label:'일평균 매출',value:fmt(o.avg_daily_sales)+'원',change:null},
+    {label:'순매출',value:fmt(o.net_revenue)+'원',change:null},
+    {label:'환불액',value:fmt(o.total_refunds)+'원',change:null},
+  ];
+  grid.innerHTML=kpis.map(k=>{
+    let changeHtml='';
+    if(k.change!==null){
+      const cls=k.change>=0?'positive':'negative';
+      const arrow=k.change>=0?'▲':'▼';
+      changeHtml=`<div class="kpi-change ${cls}">${arrow} ${Math.abs(k.change)}${k.suffix||''} vs 전기</div>`;
+    }
+    return`<div class="kpi-card"><div class="kpi-label">${k.label}</div><div class="kpi-value">${k.value}</div>${changeHtml}</div>`;
+  }).join('');
+}
+
+function renderInsights(data){
+  const sec=document.getElementById('insightsSection');
+  if(!data.insights.length){sec.innerHTML='';return;}
+  const icons={positive:'📈',negative:'📉',warning:'⚠️',info:'💡'};
+  sec.innerHTML=`<h3>💡 AI 인사이트</h3><div class="insights-grid">${data.insights.map(i=>
+    `<div class="insight-card ${i.type}"><div class="insight-title">${icons[i.type]||'•'} ${i.title}</div><div class="insight-desc">${i.description}</div></div>`
+  ).join('')}</div>`;
+}
+
+function renderTrendChart(data){
+  const ctx=document.getElementById('trendChart').getContext('2d');
+  if(trendChart)trendChart.destroy();
+  const labels=data.daily_trend.map(d=>fmtDate(d.sale_date));
+  const revenues=data.daily_trend.map(d=>d.daily_revenue);
+  const orders=data.daily_trend.map(d=>d.daily_orders);
+  trendChart=new Chart(ctx,{type:'bar',data:{labels,datasets:[
+    {type:'bar',label:'매출(원)',data:revenues,backgroundColor:'rgba(37,99,235,.15)',borderColor:'#2563eb',borderWidth:1.5,borderRadius:4,yAxisID:'y',order:2},
+    {type:'line',label:'주문수',data:orders,borderColor:'#f97316',backgroundColor:'rgba(249,115,22,.1)',borderWidth:2,pointRadius:2,tension:.3,yAxisID:'y1',fill:true,order:1}
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:16,font:{size:12}}},tooltip:{callbacks:{label:ctx=>{if(ctx.datasetIndex===0)return`매출: ${fmtFull(ctx.raw)}원`;return`주문: ${fmtFull(ctx.raw)}건`}}}},scales:{y:{position:'left',grid:{color:'rgba(0,0,0,.04)'},ticks:{callback:v=>fmt(v)+'원',font:{size:11}}},y1:{position:'right',grid:{display:false},ticks:{callback:v=>v+'건',font:{size:11}}},x:{grid:{display:false},ticks:{font:{size:11}}}}}});
+}
+
+function renderBrandChart(data){
+  const ctx=document.getElementById('brandChart').getContext('2d');
+  if(brandChart)brandChart.destroy();
+  const ba=data.brand_analysis;
+  brandChart=new Chart(ctx,{type:'doughnut',data:{labels:ba.map(b=>b.brand),datasets:[{data:ba.map(b=>b.total_revenue),backgroundColor:COLORS.brand,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'bottom',labels:{padding:16,font:{size:12}}},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${fmt(ctx.raw)}원 (${(ctx.raw/ba.reduce((s,b)=>s+b.total_revenue,0)*100).toFixed(1)}%)`}}}}});
+}
+
+function renderPlatformChart(data){
+  const ctx=document.getElementById('platformChart').getContext('2d');
+  if(platformChart)platformChart.destroy();
+  const pa=data.platform_analysis;
+  const typeColors={pos:'#2563eb',delivery:'#ef4444',edi:'#10b981'};
+  platformChart=new Chart(ctx,{type:'bar',data:{labels:pa.map(p=>p.platform_name),datasets:[{data:pa.map(p=>p.total_revenue),backgroundColor:pa.map(p=>{const c=typeColors[p.platform_type]||'#64748b';return c+'33'}),borderColor:pa.map(p=>typeColors[p.platform_type]||'#64748b'),borderWidth:1.5,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'horizontal',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${fmtFull(ctx.raw)}원`}}},scales:{y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{callback:v=>fmt(v),font:{size:11}}},x:{grid:{display:false},ticks:{font:{size:10}}}}}});
+}
+
+function renderWeekdayChart(data){
+  const ctx=document.getElementById('weekdayChart').getContext('2d');
+  if(weekdayChart)weekdayChart.destroy();
+  const wp=data.weekday_pattern;
+  weekdayChart=new Chart(ctx,{type:'bar',data:{labels:wp.map(w=>w.weekday),datasets:[{label:'평균 매출',data:wp.map(w=>w.avg_sales),backgroundColor:COLORS.weekday.map(c=>c+'33'),borderColor:COLORS.weekday,borderWidth:1.5,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`평균 매출: ${fmtFull(ctx.raw)}원`}}},scales:{y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{callback:v=>fmt(v),font:{size:11}}},x:{grid:{display:false}}}}});
+}
+
+function renderMonthlyChart(data){
+  const ctx=document.getElementById('monthlyChart').getContext('2d');
+  if(monthlyChart)monthlyChart.destroy();
+  const mt=data.monthly_trend;
+  monthlyChart=new Chart(ctx,{type:'bar',data:{labels:mt.map(m=>m.month),datasets:[{type:'bar',label:'월 매출',data:mt.map(m=>m.monthly_revenue),backgroundColor:'rgba(37,99,235,.2)',borderColor:'#2563eb',borderWidth:1.5,borderRadius:6,yAxisID:'y'},{type:'line',label:'일평균',data:mt.map(m=>m.avg_daily_sales),borderColor:'#f97316',borderWidth:2,pointRadius:4,tension:.3,yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:16}},tooltip:{callbacks:{label:ctx=>{if(ctx.datasetIndex===0)return`월 매출: ${fmt(ctx.raw)}원`;return`일평균: ${fmtFull(ctx.raw)}원`}}}},scales:{y:{position:'left',grid:{color:'rgba(0,0,0,.04)'},ticks:{callback:v=>fmt(v),font:{size:11}}},y1:{position:'right',grid:{display:false},ticks:{callback:v=>fmt(v),font:{size:11}}},x:{grid:{display:false}}}}});
+}
+
+function renderStoreTable(data){
+  const tbody=document.getElementById('storeTableBody');
+  tbody.innerHTML=data.store_ranking.map((s,i)=>{
+    const rank=i+1;
+    const rankCls=rank<=3?`rank-${rank}`:'rank-other';
+    const brandCls=`brand-${s.brand}`;
+    return`<tr>
+      <td><span class="rank-badge ${rankCls}">${rank}</span></td>
+      <td><span class="brand-tag ${brandCls}">${s.brand}</span></td>
+      <td>${s.store_name}</td>
+      <td class="text-right"><strong>${fmtFull(s.total_revenue)}</strong>원</td>
+      <td class="text-right">${fmtFull(s.total_orders)}건</td>
+      <td class="text-right">${fmtFull(s.avg_order_value)}원</td>
+      <td class="text-right">${fmtFull(Math.round(s.avg_daily_sales))}원</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══ TABLE SORTING ═══
+let sortCol='total_revenue',sortDir='desc';
+document.querySelectorAll('#storeTable thead th[data-sort]').forEach(th=>{
+  th.addEventListener('click',()=>{
+    const col=th.dataset.sort;
+    if(sortCol===col)sortDir=sortDir==='asc'?'desc':'asc';
+    else{sortCol=col;sortDir='desc';}
+    document.querySelectorAll('#storeTable thead th').forEach(t=>t.classList.remove('sorted-asc','sorted-desc'));
+    th.classList.add(sortDir==='asc'?'sorted-asc':'sorted-desc');
+    const sorted=[...DASHBOARD_DATA.store_ranking].sort((a,b)=>{
+      let va=a[col],vb=b[col];
+      if(typeof va==='string')return sortDir==='asc'?va.localeCompare(vb):vb.localeCompare(va);
+      return sortDir==='asc'?va-vb:vb-va;
+    });
+    DASHBOARD_DATA.store_ranking=sorted;
+    renderStoreTable(DASHBOARD_DATA);
+  });
+});
+
+// ═══ FILTER LOGIC ═══
+function applyFilters(){
+  // In a full implementation, filters would re-query the database
+  // For now, update the trend badge
+  const period=document.getElementById('filterPeriod').value;
+  document.getElementById('trendBadge').textContent=`${period}일`;
+  // Re-render with current data (filters can be expanded with live DB connection)
+  renderAll();
+}
+
+// ═══ INIT ═══
+function renderAll(){
+  document.getElementById('lastUpdated').textContent=
+    `마지막 업데이트: ${DASHBOARD_DATA.generated_at ? new Date(DASHBOARD_DATA.generated_at).toLocaleString('ko-KR') : new Date().toLocaleString('ko-KR')}`;
+  renderKPIs(DASHBOARD_DATA);
+  renderInsights(DASHBOARD_DATA);
+  renderTrendChart(DASHBOARD_DATA);
+  renderBrandChart(DASHBOARD_DATA);
+  renderPlatformChart(DASHBOARD_DATA);
+  renderWeekdayChart(DASHBOARD_DATA);
+  renderMonthlyChart(DASHBOARD_DATA);
+  renderStoreTable(DASHBOARD_DATA);
+}
+
+// 외부에서 데이터를 주입하여 대시보드를 렌더링하는 함수
+function renderDashboard(data){
+  DASHBOARD_DATA = data;
+  renderAll();
+}
+
+// 웹 서버 모드: API에서 데이터를 로드
+async function loadFromAPI(){
+  try {
+    const res = await fetch('/api/dashboard-data');
+    if(res.ok){
+      const data = await res.json();
+      renderDashboard(data);
+      return;
+    }
+  } catch(e) { /* fallback to inline data */ }
+  // 인라인 데이터가 있으면 그것으로 렌더링
+  if(DASHBOARD_DATA && DASHBOARD_DATA.overview) renderAll();
+}
+
+// window.dashboardData가 이미 있으면 (서버에서 주입) 사용, 아니면 API 호출
+if(window.dashboardData){
+  renderDashboard(window.dashboardData);
+} else if(DASHBOARD_DATA && DASHBOARD_DATA.overview){
+  renderAll();
+} else {
+  loadFromAPI();
+}
+</script>
+</body>
+</html>
